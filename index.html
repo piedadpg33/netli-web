@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Netli</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, sans-serif;
+      background: #F2F2F7;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+    }
+
+    .logo {
+      font-size: 20px;
+      font-weight: 700;
+      color: #1A1A2E;
+      letter-spacing: -0.3px;
+      margin-bottom: 32px;
+    }
+
+    /* ── Card ── */
+    .card {
+      width: 100%;
+      max-width: 420px;
+      aspect-ratio: 3.5 / 2;
+      border-radius: 18px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.18);
+      margin-bottom: 20px;
+    }
+    .card img {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      border-radius: 18px;
+    }
+    .card .overlay {
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,0.32);
+      border-radius: 18px;
+    }
+    .card .card-text { position: relative; z-index: 1; }
+    .company-name { font-size: 20px; font-weight: 700; }
+    .person-line  { font-size: 14px; font-weight: 500; margin-top: 4px; opacity: 0.8; }
+
+    /* ── Details ── */
+    .details {
+      width: 100%;
+      max-width: 420px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .detail-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .detail-icon { width: 22px; font-size: 15px; text-align: center; }
+    .detail-val  { font-size: 15px; color: #1A1A2E; }
+
+    /* ── Buttons ── */
+    .btn-primary {
+      display: block;
+      width: 100%;
+      max-width: 420px;
+      background: #5B4FE8;
+      color: #fff;
+      border: none;
+      border-radius: 99px;
+      padding: 16px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 14px;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 0.15s;
+    }
+    .btn-primary:active { opacity: 0.82; }
+
+    .no-app {
+      display: none;
+      max-width: 420px;
+      text-align: center;
+      color: #888;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .no-app a { color: #5B4FE8; text-decoration: none; font-weight: 600; }
+
+    /* ── States ── */
+    .state-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding-top: 80px;
+      text-align: center;
+    }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid #ddd;
+      border-top-color: #5B4FE8;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .state-icon  { font-size: 48px; }
+    .state-title { font-size: 18px; font-weight: 700; color: #1A1A2E; }
+    .state-sub   { font-size: 15px; color: #888; max-width: 300px; }
+
+    #error-state, #main { display: none; width: 100%; max-width: 420px; }
+  </style>
+</head>
+<body>
+  <div class="logo">Netli</div>
+
+  <!-- Loading -->
+  <div id="loading-state">
+    <div class="state-box">
+      <div class="spinner"></div>
+      <p class="state-sub">Cargando tarjeta…</p>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div id="error-state">
+    <div class="state-box">
+      <div class="state-icon">⚠️</div>
+      <p class="state-title" id="error-title">Tarjeta no encontrada</p>
+      <p class="state-sub"   id="error-sub">Este enlace ha expirado o ya fue reclamado.</p>
+    </div>
+  </div>
+
+  <!-- Card -->
+  <div id="main">
+    <div class="card" id="card-el">
+      <div class="card-text">
+        <div class="company-name" id="company-name"></div>
+        <div class="person-line"  id="person-line"></div>
+      </div>
+    </div>
+
+    <div class="details" id="details-el"></div>
+
+    <button class="btn-primary" id="open-btn">Abrir en Netli</button>
+
+    <p class="no-app" id="no-app">
+      ¿No tienes la app instalada?<br>
+      Descárgala en
+      <a href="https://apps.apple.com/search?term=netli">App Store</a>
+      o
+      <a href="https://play.google.com/store/search?q=netli">Google Play</a>
+    </p>
+  </div>
+
+  <script>
+    const PROJECT_ID = 'netli-75649';
+    const API_KEY    = 'AIzaSyA4BsFxrxqEb2GXlYNNCqAoUsFmxzzLxiw';
+    const COLLECTION = 'shared_cards';
+
+    function fieldStr(fields, key) {
+      const f = fields && fields[key];
+      if (!f) return null;
+      const v = f.stringValue;
+      return (v && v !== 'null') ? v : null;
+    }
+
+    async function init() {
+      const docId = location.hash.slice(1);
+      if (!docId) {
+        showError('Enlace inválido', 'No se encontró el identificador de la tarjeta.');
+        return;
+      }
+
+      try {
+        const url =
+          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}` +
+          `/databases/(default)/documents/${COLLECTION}/${docId}?key=${API_KEY}`;
+
+        const res = await fetch(url);
+
+        if (res.status === 404) {
+          showError('Tarjeta no encontrada', 'Este enlace ha expirado o ya fue reclamado.');
+          return;
+        }
+        if (!res.ok) throw new Error('network');
+
+        const data = await res.json();
+        const f    = data.fields || {};
+
+        // Check expiry
+        const expiresAt = f.expiresAt && f.expiresAt.timestampValue;
+        if (expiresAt && new Date(expiresAt) < new Date()) {
+          showError('Enlace expirado', 'Este enlace tiene más de 30 días y ha caducado.');
+          return;
+        }
+
+        renderCard({
+          companyName: fieldStr(f, 'companyName'),
+          personName:  fieldStr(f, 'personName'),
+          jobTitle:    fieldStr(f, 'jobTitle'),
+          phone:       fieldStr(f, 'phone'),
+          email:       fieldStr(f, 'email'),
+          website:     fieldStr(f, 'website'),
+          address:     fieldStr(f, 'address'),
+          color:       fieldStr(f, 'color') || '#1A1A2E',
+          frontImage:  fieldStr(f, 'frontImage'),
+        }, docId);
+
+      } catch {
+        showError('Error de conexión', 'No se pudo cargar la tarjeta. Comprueba tu conexión.');
+      }
+    }
+
+    function renderCard(card, docId) {
+      document.getElementById('loading-state').style.display = 'none';
+      document.getElementById('main').style.display = 'block';
+
+      // Card background & image
+      const cardEl = document.getElementById('card-el');
+      cardEl.style.backgroundColor = card.color;
+
+      if (card.frontImage) {
+        const img     = document.createElement('img');
+        img.src       = `data:image/jpeg;base64,${card.frontImage}`;
+        const overlay = document.createElement('div');
+        overlay.className = 'overlay';
+        cardEl.insertBefore(overlay, cardEl.firstChild);
+        cardEl.insertBefore(img,     cardEl.firstChild);
+        cardEl.querySelector('.company-name').style.color = '#fff';
+        cardEl.querySelector('.person-line').style.color  = 'rgba(255,255,255,0.8)';
+      } else {
+        // Determine text color based on background
+        const hex = card.color.replace('#', '');
+        const r = parseInt(hex.substring(0,2),16);
+        const g = parseInt(hex.substring(2,4),16);
+        const b = parseInt(hex.substring(4,6),16);
+        const light = (r*299 + g*587 + b*114)/1000 > 155;
+        const fg = light ? '#1A1A2E' : '#fff';
+        cardEl.querySelector('.company-name').style.color = fg;
+        cardEl.querySelector('.person-line').style.color  = fg;
+      }
+
+      document.getElementById('company-name').textContent = card.companyName || '';
+
+      const personParts = [card.personName, card.jobTitle].filter(Boolean);
+      if (personParts.length) {
+        document.getElementById('person-line').textContent = personParts.join(' · ');
+      }
+
+      // Details rows
+      const detailsEl = document.getElementById('details-el');
+      const rows = [
+        { icon: '📞', val: card.phone   },
+        { icon: '✉️', val: card.email   },
+        { icon: '🌐', val: card.website },
+        { icon: '📍', val: card.address },
+      ].filter(r => r.val);
+
+      if (rows.length > 0) {
+        rows.forEach(r => {
+          const row  = document.createElement('div');
+          row.className = 'detail-row';
+          row.innerHTML =
+            `<span class="detail-icon">${r.icon}</span>` +
+            `<span class="detail-val">${r.val}</span>`;
+          detailsEl.appendChild(row);
+        });
+      } else {
+        detailsEl.style.display = 'none';
+      }
+
+      // Open in app button
+      document.getElementById('open-btn').addEventListener('click', () => {
+        window.location.href = `netli://import/${docId}`;
+        // After 1.5 s, if still here → app not installed
+        setTimeout(() => {
+          document.getElementById('no-app').style.display = 'block';
+        }, 1500);
+      });
+    }
+
+    function showError(title, sub) {
+      document.getElementById('loading-state').style.display = 'none';
+      document.getElementById('error-state').style.display   = 'block';
+      document.getElementById('error-title').textContent = title;
+      document.getElementById('error-sub').textContent   = sub;
+    }
+
+    init();
+  </script>
+</body>
+</html>
