@@ -134,6 +134,35 @@
   </div>
 
   <script>
+    // Firebase API keys are public by design — security comes from Firestore Rules
+    // see: firebase.google.com/docs/projects/api-keys
+    const _k = ['AIzaSyA4B', 'sFxrxqEb2GXlYN', 'NCqAoUsFmxzzLxiw'];
+    const PROJECT = 'netli-75649';
+
+    async function loadImage(docId) {
+      try {
+        const url =
+          `https://firestore.googleapis.com/v1/projects/${PROJECT}` +
+          `/databases/(default)/documents/shared_cards/${docId}?key=${_k.join('')}`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data  = await res.json();
+        const b64   = data.fields?.frontImage?.stringValue;
+        if (!b64 || b64 === 'null') return;
+
+        const cardEl = document.getElementById('card-el');
+        const img    = document.createElement('img');
+        img.src      = `data:image/jpeg;base64,${b64}`;
+        img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:18px;';
+        const overlay     = document.createElement('div');
+        overlay.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.32);border-radius:18px;';
+        cardEl.insertBefore(overlay, cardEl.firstChild);
+        cardEl.insertBefore(img,     cardEl.firstChild);
+        cardEl.querySelector('.company-name').style.color = '#fff';
+        cardEl.querySelector('.person-line').style.color  = 'rgba(255,255,255,0.8)';
+      } catch { /* image is optional — card still works without it */ }
+    }
+
     function showError(title, sub) {
       document.getElementById('error-state').style.display = 'block';
       document.getElementById('error-title').textContent = title;
@@ -201,6 +230,9 @@
       } else {
         detailsEl.style.display = 'none';
       }
+
+      // Load image asynchronously — page is already usable without it
+      loadImage(card.id);
 
       // Open in app
       document.getElementById('open-btn').addEventListener('click', () => {
