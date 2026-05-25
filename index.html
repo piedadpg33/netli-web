@@ -99,10 +99,141 @@
     .state-sub   { font-size: 15px; color: #888; max-width: 300px; }
 
     #error-state, #main { display: none; width: 100%; max-width: 420px; }
+
+    /* ── Landing page ── */
+    #landing {
+      display: none;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 100vh;
+      background: #F2F2F7;
+      margin: -40px -20px -60px;
+      padding: 48px 48px 60px;
+      gap: 100px;
+    }
+    .phone-wrapper {
+      flex: 0 0 auto;
+      width: 520px;
+    }
+    .phone-wrapper img {
+      width: 100%;
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 20px 48px rgba(0,0,0,0.18));
+    }
+    .landing-content {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .landing-logo {
+      font-size: 72px;
+      font-weight: 800;
+      color: #1A1A2E;
+      letter-spacing: -3px;
+      line-height: 1;
+    }
+    .landing-tagline {
+      font-size: 20px;
+      color: #888;
+      max-width: 380px;
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+    .playstore-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: #1A1A2E;
+      color: #fff;
+      border-radius: 12px;
+      padding: 12px 24px;
+      text-decoration: none;
+      transition: opacity 0.15s;
+    }
+    .playstore-btn:active { opacity: 0.75; }
+    .playstore-btn svg { flex-shrink: 0; }
+    .playstore-btn-text { display: flex; flex-direction: column; }
+    .playstore-btn-text span:first-child {
+      font-size: 11px;
+      opacity: 0.75;
+      font-weight: 400;
+      letter-spacing: 0.2px;
+    }
+    .playstore-btn-text span:last-child {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      line-height: 1.1;
+    }
+    .landing-footer {
+      display: flex;
+      gap: 20px;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    .landing-footer a {
+      color: #888;
+      text-decoration: none;
+    }
+    .landing-footer a:hover { color: #5B4FE8; }
+
+    @media (max-width: 900px) {
+      #landing { gap: 48px; padding: 48px 32px 60px; }
+      .phone-wrapper { width: 380px; }
+      .landing-logo { font-size: 56px; letter-spacing: -2px; }
+      .landing-tagline { font-size: 18px; max-width: 300px; }
+    }
+
+    @media (max-width: 640px) {
+      #landing {
+        flex-direction: column;
+        align-items: center;
+        padding: 40px 20px 60px;
+        gap: 28px;
+      }
+      .phone-wrapper { width: min(80vw, 300px); }
+      .landing-content { align-items: center; text-align: center; }
+      .landing-logo { font-size: 44px; letter-spacing: -1.5px; }
+      .landing-tagline { font-size: 16px; max-width: 100%; text-align: center; }
+      .playstore-btn { padding: 10px 20px; }
+      .playstore-btn-text span:last-child { font-size: 16px; }
+      .landing-footer { justify-content: center; }
+    }
   </style>
 </head>
 <body>
   <div class="logo">Netli</div>
+
+  <!-- Landing page (no hash) -->
+  <div id="landing">
+    <div class="phone-wrapper">
+      <img src="phone.png" alt="Netli app" />
+    </div>
+    <div class="landing-content">
+      <p class="landing-logo">Netli</p>
+      <p class="landing-tagline">Escanea, crea y comparte tus tarjetas de visita. Tu cartera de contactos, siempre contigo.</p>
+      <a class="playstore-btn" href="https://play.google.com/store/apps/details?id=com.netli.app" target="_blank" rel="noopener">
+        <svg width="28" height="28" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M48 24.8L283.5 256 48 487.2V24.8Z" fill="#00D2FF"/>
+          <path d="M48 24.8L283.5 256 362.2 177.3 48 24.8Z" fill="#00F076"/>
+          <path d="M48 487.2L362.2 334.7 283.5 256 48 487.2Z" fill="#FF3D00"/>
+          <path d="M362.2 177.3L283.5 256l78.7 78.7L464 256l-101.8-78.7Z" fill="#FFC400"/>
+        </svg>
+        <div class="playstore-btn-text">
+          <span>Disponible en</span>
+          <span>Google Play</span>
+        </div>
+      </a>
+      <footer class="landing-footer">
+        <a href="privacy.html">Política de Privacidad</a>
+        <a href="terms.html">Términos y Condiciones</a>
+      </footer>
+    </div>
+  </div>
 
   <div id="error-state">
     <div class="state-box">
@@ -175,7 +306,11 @@
 
     function init() {
       const hash = location.hash.slice(1);
-      if (!hash) { showError('Enlace inválido', 'No se encontró la información de la tarjeta.'); return; }
+      if (!hash) {
+        document.querySelector('.logo').style.display = 'none';
+        document.getElementById('landing').style.display = 'flex';
+        return;
+      }
 
       let card;
       try {
