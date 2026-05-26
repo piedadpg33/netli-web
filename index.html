@@ -98,7 +98,17 @@
     .state-title { font-size: 18px; font-weight: 700; color: #1A1A2E; }
     .state-sub   { font-size: 15px; color: #888; max-width: 300px; }
 
-    #error-state, #main { display: none; width: 100%; max-width: 420px; }
+    #error-state, #main, #loading-state { display: none; width: 100%; max-width: 420px; }
+
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid #e0e0e0;
+      border-top-color: #5B4FE8;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     /* ── Landing page ── */
     #landing {
@@ -235,6 +245,13 @@
     </div>
   </div>
 
+  <div id="loading-state">
+    <div class="state-box">
+      <div class="spinner"></div>
+      <p class="state-sub">Cargando tarjeta…</p>
+    </div>
+  </div>
+
   <div id="error-state">
     <div class="state-box">
       <div class="state-icon">⚠️</div>
@@ -270,64 +287,25 @@
     const _k = ['AIzaSyA4B', 'sFxrxqEb2GXlYN', 'NCqAoUsFmxzzLxiw'];
     const PROJECT = 'netli-75649';
 
-    async function loadImage(docId) {
-      try {
-        const url =
-          `https://firestore.googleapis.com/v1/projects/${PROJECT}` +
-          `/databases/(default)/documents/shared_cards/${docId}?key=${_k.join('')}`;
-        const res = await fetch(url);
-        if (!res.ok) return;
-        const data  = await res.json();
-        const b64   = data.fields?.frontImage?.stringValue;
-        if (!b64 || b64 === 'null') return;
-
-        const cardEl = document.getElementById('card-el');
-        const img    = document.createElement('img');
-        img.src      = `data:image/jpeg;base64,${b64}`;
-        img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:18px;';
-        const overlay     = document.createElement('div');
-        overlay.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.32);border-radius:18px;';
-        cardEl.insertBefore(overlay, cardEl.firstChild);
-        cardEl.insertBefore(img,     cardEl.firstChild);
-        cardEl.querySelector('.company-name').style.color = '#fff';
-        cardEl.querySelector('.person-line').style.color  = 'rgba(255,255,255,0.8)';
-      } catch { /* image is optional — card still works without it */ }
-    }
-
     function showError(title, sub) {
-      document.getElementById('error-state').style.display = 'block';
+      document.getElementById('loading-state').style.display = 'none';
+      document.getElementById('error-state').style.display   = 'block';
       document.getElementById('error-title').textContent = title;
       document.getElementById('error-sub').textContent   = sub;
     }
 
-    function isNullish(v) {
-      return v === null || v === undefined || v === 'null';
-    }
+    function isNullish(v) { return v === null || v === undefined || v === 'null'; }
 
-    function init() {
-      const hash = location.hash.slice(1);
-      if (!hash) {
-        document.querySelector('.logo').style.display = 'none';
-        document.getElementById('landing').style.display = 'flex';
-        return;
-      }
+    function str(field) { return field?.stringValue || null; }
 
-      let card;
-      try {
-        card = JSON.parse(decodeURIComponent(hash));
-      } catch {
-        showError('Enlace inválido', 'No se pudo leer la información de la tarjeta.');
-        return;
-      }
+    function renderCard(docId, card) {
+      document.getElementById('loading-state').style.display = 'none';
+      document.getElementById('main').style.display          = 'block';
 
-      document.getElementById('main').style.display = 'block';
-
-      // Card background color
       const cardEl = document.getElementById('card-el');
       const color  = card.color || '#1A1A2E';
       cardEl.style.backgroundColor = color;
 
-      // Text color based on background brightness
       const hex = color.replace('#', '');
       const r = parseInt(hex.substring(0,2), 16);
       const g = parseInt(hex.substring(2,4), 16);
@@ -344,7 +322,6 @@
         document.getElementById('person-line').textContent = personParts.join(' · ');
       }
 
-      // Details
       const detailsEl = document.getElementById('details-el');
       const rows = [
         { icon: '📞', val: card.phone   },
@@ -366,16 +343,66 @@
         detailsEl.style.display = 'none';
       }
 
-      // Load image asynchronously — page is already usable without it
-      loadImage(card.id);
+      if (card.frontImage) {
+        const img = document.createElement('img');
+        img.src   = `data:image/jpeg;base64,${card.frontImage}`;
+        img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:18px;';
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.32);border-radius:18px;';
+        cardEl.insertBefore(overlay, cardEl.firstChild);
+        cardEl.insertBefore(img,     cardEl.firstChild);
+        cardEl.querySelector('.company-name').style.color = '#fff';
+        cardEl.querySelector('.person-line').style.color  = 'rgba(255,255,255,0.8)';
+      }
 
-      // Open in app
       document.getElementById('open-btn').addEventListener('click', () => {
-        window.location.href = `netli://import/${card.id}`;
-        setTimeout(() => {
-          document.getElementById('no-app').style.display = 'block';
-        }, 1500);
+        window.location.href = `netli://import/${docId}`;
+        setTimeout(() => { document.getElementById('no-app').style.display = 'block'; }, 1500);
       });
+    }
+
+    async function init() {
+      const docId = location.hash.slice(1);
+      if (!docId) {
+        document.querySelector('.logo').style.display    = 'none';
+        document.getElementById('landing').style.display = 'flex';
+        return;
+      }
+
+      document.getElementById('loading-state').style.display = 'block';
+
+      try {
+        const url = `https://firestore.googleapis.com/v1/projects/${PROJECT}` +
+                    `/databases/(default)/documents/shared_cards/${docId}?key=${_k.join('')}`;
+        const res = await fetch(url);
+
+        if (res.status === 404) { showError('Tarjeta no encontrada', 'Este enlace ha expirado o no es válido.'); return; }
+        if (!res.ok)            { showError('Error', 'No se pudo cargar la tarjeta. Inténtalo de nuevo.'); return; }
+
+        const data = await res.json();
+        const f    = data.fields;
+        if (!f) { showError('Tarjeta no encontrada', 'Este enlace ha expirado o no es válido.'); return; }
+
+        const expiresAt = f.expiresAt?.timestampValue;
+        if (expiresAt && new Date(expiresAt) < new Date()) {
+          showError('Enlace expirado', 'Este enlace ha caducado. Pide al contacto que genere uno nuevo.');
+          return;
+        }
+
+        renderCard(docId, {
+          companyName: str(f.companyName),
+          personName:  str(f.personName),
+          jobTitle:    str(f.jobTitle),
+          phone:       str(f.phone),
+          email:       str(f.email),
+          website:     str(f.website),
+          address:     str(f.address),
+          color:       str(f.color) || '#1A1A2E',
+          frontImage:  str(f.frontImage),
+        });
+      } catch {
+        showError('Error de conexión', 'Comprueba tu conexión a internet e inténtalo de nuevo.');
+      }
     }
 
     init();
